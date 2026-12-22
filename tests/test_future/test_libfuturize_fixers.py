@@ -9,6 +9,8 @@ Based on lib2to3/tests/test_fixers.py
 import sys
 import os
 import os.path
+import shutil
+import tempfile
 from itertools import chain
 from textwrap import dedent
 from operator import itemgetter
@@ -880,6 +882,59 @@ class Test_raise(FixerTestCase):
                     a = 5
                     raise Exception(5, 6, 7).with_traceback(6)
                     b = 6"""
+        self.check(b, a)
+
+
+class Test_absolute_import(FixerTestCase):
+    fixer = "absolute_import"
+
+    def setUp(self):
+        super(Test_absolute_import, self).setUp()
+        self.tempdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tempdir)
+        pkg_dir = os.path.join(self.tempdir, "thing")
+        os.makedirs(pkg_dir)
+        for name in ("__init__.py", "bar.py", "foo.py"):
+            with open(os.path.join(pkg_dir, name), "w"):
+                pass
+        self.filename = os.path.join(pkg_dir, "foo.py")
+
+    def test_shebang_and_encoding_not_duplicated(self):
+        b = """#!/usr/bin/env python
+# -*- encoding: utf-8 -*-
+import bar"""
+        a = """#!/usr/bin/env python
+# -*- encoding: utf-8 -*-
+from __future__ import absolute_import
+from . import bar"""
+        self.check(b, a)
+
+    def test_from_import_shebang_and_encoding_not_duplicated(self):
+        b = """#!/usr/bin/env python
+# -*- encoding: utf-8 -*-
+from bar import baz"""
+        a = """#!/usr/bin/env python
+# -*- encoding: utf-8 -*-
+from __future__ import absolute_import
+from .bar import baz"""
+        self.check(b, a)
+
+    def test_shebang_and_comment_not_duplicated(self):
+        b = """#!/usr/bin/env python
+# a comment
+import bar"""
+        a = """#!/usr/bin/env python
+# a comment
+from __future__ import absolute_import
+from . import bar"""
+        self.check(b, a)
+
+    def test_plain_comment_preserved(self):
+        b = """# a comment
+import bar"""
+        a = """from __future__ import absolute_import
+# a comment
+from . import bar"""
         self.check(b, a)
 #
 # class Test_throw(FixerTestCase):

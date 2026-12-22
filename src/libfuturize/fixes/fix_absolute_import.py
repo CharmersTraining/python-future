@@ -65,9 +65,11 @@ class FixAbsoluteImport(FixImport):
                     self.warning(node, "absolute and local imports together")
                 return
 
+            # Add the __future__ import first so any shebang or encoding
+            # comment prefix is moved off `node` before copying `node.prefix`.
+            future_import(u"absolute_import", node)
             new = FromImport(u".", [imp])
             new.prefix = node.prefix
-            future_import(u"absolute_import", node)
             return new
 
     def probably_a_local_import(self, imp_name):
